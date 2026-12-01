@@ -27,6 +27,7 @@ Open http://localhost:5173.
 
 ## Deploy for review
 
+- **Frontend:** [https://jobtrackify-psi.vercel.app](https://jobtrackify-psi.vercel.app)
 - **API:** [https://jobtrackify.onrender.com/api](https://jobtrackify.onrender.com/api)
 - **Demo login:** `demo@example.com` / `Demo1234!`
 
