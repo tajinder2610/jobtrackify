@@ -8,6 +8,7 @@ function createApp() {
   app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
   app.use(express.json());
   app.get('/api/health', (req, res) => res.json({ ok: true }));
+  app.use('/api/auth', require('./routes/auth'));
   app.use(notFound);
   app.use(errorHandler);
   return app;
