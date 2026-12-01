@@ -1,37 +1,48 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { STATUSES, label } from '../constants.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function ApplicationForm() {
+  const { id } = useParams();
+  const editing = !!id;
   const navigate = useNavigate();
   const [form, setForm] = useState({ company: '', role: '', status: 'applied', applied_date: today(), notes: '' });
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
+  const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return;
+    api(`/applications/${id}`)
+      .then((a) => setForm({ company: a.company, role: a.role, status: a.status, applied_date: a.applied_date, notes: a.notes }))
+      .catch((e) => setApiError(e.message))
+      .finally(() => setLoading(false));
+  }, [id, editing]);
 
   const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   function validate() {
-    const nextErrors = {};
-    if (!form.company.trim()) nextErrors.company = 'Company is required';
-    if (!form.role.trim()) nextErrors.role = 'Role is required';
-    if (!form.applied_date) nextErrors.applied_date = 'Date is required';
-    if (form.notes.length > 2000) nextErrors.notes = 'Max 2000 characters';
-    return nextErrors;
+    const e = {};
+    if (!form.company.trim()) e.company = 'Company is required';
+    if (!form.role.trim()) e.role = 'Role is required';
+    if (!form.applied_date) e.applied_date = 'Date is required';
+    if (form.notes.length > 2000) e.notes = 'Max 2000 characters';
+    return e;
   }
 
   async function submit(ev) {
     ev.preventDefault();
-    const nextErrors = validate();
-    setErrors(nextErrors);
+    const e = validate();
+    setErrors(e);
     setApiError('');
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(e).length) return;
     setSaving(true);
     try {
-      await api('/applications', { method: 'POST', body: form });
+      await api(editing ? `/applications/${id}` : '/applications', { method: editing ? 'PUT' : 'POST', body: form });
       navigate('/');
     } catch (err) {
       setErrors(err.details || {});
@@ -41,9 +52,11 @@ export default function ApplicationForm() {
     }
   }
 
+  if (loading) return <p className="muted center">Loading…</p>;
+
   return (
     <form className="card auth" onSubmit={submit} noValidate>
-      <h1>Add application</h1>
+      <h1>{editing ? 'Edit application' : 'Add application'}</h1>
       {apiError && <div className="alert" role="alert">{apiError}</div>}
       <label>Company
         <input name="company" value={form.company} onChange={set} />
@@ -55,7 +68,7 @@ export default function ApplicationForm() {
       </label>
       <label>Status
         <select name="status" value={form.status} onChange={set}>
-          {STATUSES.map((status) => <option key={status} value={status}>{label(status)}</option>)}
+          {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
         </select>
         {errors.status && <span className="field-error">{errors.status}</span>}
       </label>
