@@ -1,9 +1,18 @@
 const router = require('express').Router();
 const db = require('../db');
 const auth = require('../middleware/auth');
+const { HttpError } = require('../middleware/error');
 const { validateApplication } = require('../validate');
 
 router.use(auth);
+
+function findOwned(req) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) throw new HttpError(400, 'Invalid id');
+  const row = db.get('SELECT * FROM applications WHERE id = ? AND user_id = ?', [id, req.user.id]);
+  if (!row) throw new HttpError(404, 'Application not found');
+  return row;
+}
 
 router.post('/', (req, res) => {
   const a = validateApplication(req.body);
@@ -16,5 +25,7 @@ router.post('/', (req, res) => {
 router.get('/', (req, res) => {
   res.json(db.all('SELECT * FROM applications WHERE user_id = ? ORDER BY applied_date DESC, id DESC', [req.user.id]));
 });
+
+router.get('/:id', (req, res) => res.json(findOwned(req)));
 
 module.exports = router;
