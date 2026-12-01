@@ -13,4 +13,8 @@ router.post('/', (req, res) => {
   res.status(201).json(db.get('SELECT * FROM applications WHERE id = ?', [id]));
 });
 
+router.get('/', (req, res) => {
+  res.json(db.all('SELECT * FROM applications WHERE user_id = ? ORDER BY applied_date DESC, id DESC', [req.user.id]));
+});
+
 module.exports = router;
