@@ -31,3 +31,8 @@ input:focus, select:focus, textarea:focus { outline:2px solid var(--primary); ou
 .badge { padding:.15rem .6rem; border-radius:999px; font-size:.75rem; font-weight:600; background:#e5e7eb; }
 .badge.applied { background:#dbeafe; color:#1e40af; } .badge.interview { background:#fef3c7; color:#92400e; }
 .badge.offer { background:#d1fae5; color:#065f46; } .badge.rejected { background:#fee2e2; color:#991b1b; } .badge.wishlist { background:#ede9fe; color:#5b21b6; }
+@media (min-width:640px) { .stats { grid-template-columns:repeat(6,1fr); } }
+@media (max-width:639px) {
+  .item { flex-direction:column; } .actions { width:100%; } .actions .btn { flex:1; }
+  .filters { flex-direction:column; align-items:stretch; } .filters select { max-width:none; } .hide-sm { display:none; }
+}
