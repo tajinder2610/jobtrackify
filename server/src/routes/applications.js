@@ -2,7 +2,7 @@ const router = require('express').Router();
 const db = require('../db');
 const auth = require('../middleware/auth');
 const { HttpError } = require('../middleware/error');
-const { validateApplication } = require('../validate');
+const { STATUSES, validateApplication } = require('../validate');
 
 router.use(auth);
 
@@ -23,7 +23,25 @@ router.post('/', (req, res) => {
 });
 
 router.get('/', (req, res) => {
-  res.json(db.all('SELECT * FROM applications WHERE user_id = ? ORDER BY applied_date DESC, id DESC', [req.user.id]));
+  const { status, search } = req.query;
+  let sql = 'SELECT * FROM applications WHERE user_id = ?';
+  const params = [req.user.id];
+  if (status) {
+    if (!STATUSES.includes(status)) throw new HttpError(400, 'Invalid status filter');
+    sql += ' AND status = ?'; params.push(status);
+  }
+  if (typeof search === 'string' && search.trim()) {
+    sql += ' AND company LIKE ?'; params.push(`%${search.trim()}%`);
+  }
+  sql += ' ORDER BY applied_date DESC, id DESC';
+  res.json(db.all(sql, params));
+});
+
+router.get('/stats', (req, res) => {
+  const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+  db.all('SELECT status, COUNT(*) AS c FROM applications WHERE user_id = ? GROUP BY status', [req.user.id])
+    .forEach((r) => { counts[r.status] = r.c; });
+  res.json({ counts, total: Object.values(counts).reduce((a, b) => a + b, 0) });
 });
 
 router.get('/:id', (req, res) => res.json(findOwned(req)));
