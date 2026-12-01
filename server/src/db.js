@@ -1,61 +1,43 @@
-// SQLite via sql.js (pure JS/WASM, so no native build step). The DB is persisted to a file after each write.
-const fs = require('fs');
-const path = require('path');
-const initSqlJs = require('sql.js');
+const { MongoClient } = require('mongodb');
 
-const FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data.sqlite');
-const IN_MEMORY = FILE === ':memory:';
-let db;
+let client;
+let database;
 
-const SCHEMA = `
-PRAGMA foreign_keys = ON;
-CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS applications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  company TEXT NOT NULL,
-  role TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'applied'
-    CHECK (status IN ('wishlist','applied','interview','offer','rejected')),
-  applied_date TEXT NOT NULL,
-  notes TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_applications_user ON applications(user_id);
-`;
+async function connect(uri = process.env.MONGODB_URI, databaseName = process.env.MONGODB_DB || 'jobtrackify') {
+  if (database) return database;
+  if (!uri) throw new Error('MONGODB_URI is required to connect to MongoDB');
 
-async function init() {
-  const SQL = await initSqlJs();
-  db = !IN_MEMORY && fs.existsSync(FILE) ? new SQL.Database(fs.readFileSync(FILE)) : new SQL.Database();
-  db.run(SCHEMA);
-}
-
-function all(sql, params = []) {
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  const rows = [];
-  while (stmt.step()) rows.push(stmt.getAsObject());
-  stmt.free();
-  return rows;
-}
-const get = (sql, params) => all(sql, params)[0];
-
-function run(sql, params = []) {
-  db.run(sql, params);
-  const id = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
-  const changes = db.getRowsModified();
-  if (!IN_MEMORY) {
-    fs.writeFileSync(FILE, Buffer.from(db.export()));
-    db.run('PRAGMA foreign_keys = ON'); // export() resets pragmas
+  const nextClient = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+  let connected = false;
+  try {
+    await nextClient.connect();
+    connected = true;
+    const nextDatabase = nextClient.db(databaseName);
+    await Promise.all([
+      nextDatabase.collection('users').createIndex({ email: 1 }, { unique: true }),
+      nextDatabase.collection('applications').createIndex({ userId: 1, applied_date: -1, _id: -1 }),
+      nextDatabase.collection('applications').createIndex({ userId: 1, status: 1 }),
+    ]);
+    client = nextClient;
+    database = nextDatabase;
+    return database;
+  } catch (error) {
+    if (connected) await nextClient.close();
+    throw error;
   }
-  return { id, changes };
 }
 
-module.exports = { init, all, get, run };
+function collection(name) {
+  if (!database) throw new Error('MongoDB is not connected');
+  return database.collection(name);
+}
+
+async function close() {
+  if (!client) return;
+  const currentClient = client;
+  client = null;
+  database = null;
+  await currentClient.close();
+}
+
+module.exports = { connect, collection, close };

@@ -1,64 +1,107 @@
 const router = require('express').Router();
+const { ObjectId } = require('mongodb');
 const db = require('../db');
 const auth = require('../middleware/auth');
-const { HttpError } = require('../middleware/error');
+const { HttpError, asyncHandler } = require('../middleware/error');
 const { STATUSES, validateApplication } = require('../validate');
 
 router.use(auth);
 
-function findOwned(req) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) throw new HttpError(400, 'Invalid id');
-  const row = db.get('SELECT * FROM applications WHERE id = ? AND user_id = ?', [id, req.user.id]);
-  if (!row) throw new HttpError(404, 'Application not found');
-  return row;
+function parseId(id) {
+  if (typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id)) throw new HttpError(400, 'Invalid id');
+  return new ObjectId(id);
 }
 
-router.post('/', (req, res) => {
-  const a = validateApplication(req.body);
-  const { id } = db.run(
-    'INSERT INTO applications (user_id, company, role, status, applied_date, notes) VALUES (?, ?, ?, ?, ?, ?)',
-    [req.user.id, a.company, a.role, a.status, a.applied_date, a.notes]);
-  res.status(201).json(db.get('SELECT * FROM applications WHERE id = ?', [id]));
-});
+function serializeApplication(application) {
+  return {
+    id: application._id.toString(),
+    user_id: application.userId.toString(),
+    company: application.company,
+    role: application.role,
+    status: application.status,
+    applied_date: application.applied_date,
+    notes: application.notes,
+    created_at: application.createdAt.toISOString(),
+    updated_at: application.updatedAt.toISOString(),
+  };
+}
 
-router.get('/', (req, res) => {
+async function findOwned(req) {
+  const application = await db.collection('applications').findOne({
+    _id: parseId(req.params.id),
+    userId: new ObjectId(req.user.id),
+  });
+  if (!application) throw new HttpError(404, 'Application not found');
+  return application;
+}
+
+router.post('/', asyncHandler(async (req, res) => {
+  const application = validateApplication(req.body);
+  const now = new Date();
+  const document = {
+    ...application,
+    userId: new ObjectId(req.user.id),
+    createdAt: now,
+    updatedAt: now,
+  };
+  const result = await db.collection('applications').insertOne(document);
+  res.status(201).json(serializeApplication({ ...document, _id: result.insertedId }));
+}));
+
+router.get('/', asyncHandler(async (req, res) => {
   const { status, search } = req.query;
-  let sql = 'SELECT * FROM applications WHERE user_id = ?';
-  const params = [req.user.id];
+  const filter = { userId: new ObjectId(req.user.id) };
   if (status) {
     if (!STATUSES.includes(status)) throw new HttpError(400, 'Invalid status filter');
-    sql += ' AND status = ?'; params.push(status);
+    filter.status = status;
   }
   if (typeof search === 'string' && search.trim()) {
-    sql += ' AND company LIKE ?'; params.push(`%${search.trim()}%`);
+    const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.company = { $regex: escapedSearch, $options: 'i' };
   }
-  sql += ' ORDER BY applied_date DESC, id DESC';
-  res.json(db.all(sql, params));
-});
+  const applications = await db.collection('applications')
+    .find(filter)
+    .sort({ applied_date: -1, _id: -1 })
+    .toArray();
+  res.json(applications.map(serializeApplication));
+}));
 
-router.get('/stats', (req, res) => {
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
-  db.all('SELECT status, COUNT(*) AS c FROM applications WHERE user_id = ? GROUP BY status', [req.user.id])
-    .forEach((r) => { counts[r.status] = r.c; });
-  res.json({ counts, total: Object.values(counts).reduce((a, b) => a + b, 0) });
-});
+router.get('/stats', asyncHandler(async (req, res) => {
+  const counts = Object.fromEntries(STATUSES.map((status) => [status, 0]));
+  const grouped = await db.collection('applications').aggregate([
+    { $match: { userId: new ObjectId(req.user.id) } },
+    { $group: { _id: '$status', count: { $sum: 1 } } },
+  ]).toArray();
+  grouped.forEach(({ _id, count }) => { counts[_id] = count; });
+  res.json({ counts, total: Object.values(counts).reduce((sum, count) => sum + count, 0) });
+}));
 
-router.get('/:id', (req, res) => res.json(findOwned(req)));
+router.get('/:id', asyncHandler(async (req, res) => {
+  res.json(serializeApplication(await findOwned(req)));
+}));
 
-router.put('/:id', (req, res) => {
-  const existing = findOwned(req);
-  const a = validateApplication(req.body);
-  db.run(
-    'UPDATE applications SET company=?, role=?, status=?, applied_date=?, notes=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?',
-    [a.company, a.role, a.status, a.applied_date, a.notes, existing.id, req.user.id]);
-  res.json(db.get('SELECT * FROM applications WHERE id = ?', [existing.id]));
-});
+router.put('/:id', asyncHandler(async (req, res) => {
+  const existing = await findOwned(req);
+  const application = validateApplication(req.body);
+  const updatedAt = new Date();
+  const result = await db.collection('applications').updateOne(
+    { _id: existing._id, userId: new ObjectId(req.user.id) },
+    { $set: { ...application, updatedAt } },
+  );
+  if (!result.matchedCount) throw new HttpError(404, 'Application not found');
+  const updated = await db.collection('applications').findOne({ _id: existing._id });
+  if (!updated) throw new HttpError(404, 'Application not found');
+  res.json(serializeApplication(updated));
+}));
 
-router.delete('/:id', (req, res) => {
-  const existing = findOwned(req);
-  db.run('DELETE FROM applications WHERE id = ? AND user_id = ?', [existing.id, req.user.id]);
+router.delete('/:id', asyncHandler(async (req, res) => {
+  const existing = await findOwned(req);
+  const result = await db.collection('applications').deleteOne({
+    _id: existing._id,
+    userId: new ObjectId(req.user.id),
+  });
+  if (!result.deletedCount) throw new HttpError(404, 'Application not found');
   res.status(204).end();
-});
+}));
 
 module.exports = router;
