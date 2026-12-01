@@ -28,4 +28,13 @@ router.get('/', (req, res) => {
 
 router.get('/:id', (req, res) => res.json(findOwned(req)));
 
+router.put('/:id', (req, res) => {
+  const existing = findOwned(req);
+  const a = validateApplication(req.body);
+  db.run(
+    'UPDATE applications SET company=?, role=?, status=?, applied_date=?, notes=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?',
+    [a.company, a.role, a.status, a.applied_date, a.notes, existing.id, req.user.id]);
+  res.json(db.get('SELECT * FROM applications WHERE id = ?', [existing.id]));
+});
+
 module.exports = router;
