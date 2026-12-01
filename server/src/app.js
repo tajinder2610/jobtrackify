@@ -9,6 +9,7 @@ function createApp() {
   app.use(express.json());
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/auth', require('./routes/auth'));
+  app.use('/api/applications', require('./routes/applications'));
   app.use(notFound);
   app.use(errorHandler);
   return app;
