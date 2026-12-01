@@ -27,6 +27,9 @@ Open http://localhost:5173.
 
 ## Deploy for review
 
+- **Live demo:** [https://jobtrackify.onrender.com](https://jobtrackify.onrender.com)
+- **Demo login:** `demo@example.com` / `Demo1234!`
+
 The Render Blueprint deploys the frontend and API together at one URL:
 
 1. In Render, choose **New → Blueprint** and connect this repository's `main` branch.
