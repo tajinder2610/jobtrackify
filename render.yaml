@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: jobtrackify
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm ci --prefix server && npm ci --prefix client && npm run build --prefix client
+    startCommand: npm run seed --prefix server && npm start --prefix server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_FILE
+        value: /tmp/jobtrackify.sqlite
+      - key: JWT_SECRET
+        generateValue: true

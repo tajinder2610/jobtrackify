@@ -25,6 +25,16 @@ Open http://localhost:5173.
 
 **Demo login:** `demo@example.com` / `Demo1234!`
 
+## Deploy for review
+
+The Render Blueprint deploys the frontend and API together at one URL:
+
+1. In Render, choose **New → Blueprint** and connect this repository's `main` branch.
+2. Apply the `render.yaml` Blueprint. Render builds the client, generates `JWT_SECRET`, and seeds the demo account when the service starts.
+3. Open the service's `onrender.com` URL and sign in with the demo login above.
+
+The free service may sleep when idle, so its first request can take a little while. Its SQLite file is ephemeral and demo data is reseeded after a restart; don't use this setup for production data.
+
 ## Environment (`server/.env`)
 | Variable | Purpose | Default |
 |---|---|---|
