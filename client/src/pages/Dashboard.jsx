@@ -85,7 +85,10 @@ export default function Dashboard() {
         {apps.map((app) => (
           <li key={app.id} className="card item">
             <div className="grow">
-              <h3>{app.company}</h3>
+              <div className="row between">
+                <h3>{app.company}</h3>
+                <span className={`badge ${app.status}`}>{label(app.status)}</span>
+              </div>
               <p>{app.role}</p>
               <p className="muted small">Applied {app.applied_date}</p>
               {app.notes && <p className="small notes">{app.notes}</p>}
