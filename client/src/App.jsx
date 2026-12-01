@@ -4,7 +4,8 @@ import AuthPage from './pages/AuthPage.jsx';
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<AuthPage />} />
+      <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="*" element={<p>Job Tracker</p>} />
     </Routes>
   );
