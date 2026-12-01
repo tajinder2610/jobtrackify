@@ -37,4 +37,10 @@ router.put('/:id', (req, res) => {
   res.json(db.get('SELECT * FROM applications WHERE id = ?', [existing.id]));
 });
 
+router.delete('/:id', (req, res) => {
+  const existing = findOwned(req);
+  db.run('DELETE FROM applications WHERE id = ? AND user_id = ?', [existing.id, req.user.id]);
+  res.status(204).end();
+});
+
 module.exports = router;
