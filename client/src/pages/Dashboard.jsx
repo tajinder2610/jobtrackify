@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
+import { STATUSES, label } from '../constants.js';
 
 export default function Dashboard() {
   const [apps, setApps] = useState([]);
+  const [counts, setCounts] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -12,7 +14,9 @@ export default function Dashboard() {
     setLoading(true);
     setError('');
     try {
-      setApps(await api('/applications'));
+      const [list, stats] = await Promise.all([api('/applications'), api('/applications/stats')]);
+      setApps(list);
+      setCounts(stats);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -40,6 +44,14 @@ export default function Dashboard() {
       <div className="row between">
         <h1>My applications</h1>
         <Link to="/applications/new" className="btn">+ Add</Link>
+      </div>
+      <div className="stats">
+        <div className="stat"><strong>{counts ? counts.total : '–'}</strong><span>All</span></div>
+        {STATUSES.map((status) => (
+          <div key={status} className="stat">
+            <strong>{counts ? counts.counts[status] : '–'}</strong><span>{label(status)}</span>
+          </div>
+        ))}
       </div>
       {error && <div className="alert" role="alert">{error} <button className="link" onClick={load}>Retry</button></div>}
       {loading && <p className="muted center">Loading…</p>}
