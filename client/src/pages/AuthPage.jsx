@@ -62,9 +62,7 @@ export default function AuthPage({ mode }) {
       </label>
       <button className="btn" disabled={loading}>{loading ? 'Please wait…' : isSignup ? 'Sign up' : 'Log in'}</button>
       {!isSignup && (
-        <button type="button" className="btn ghost" onClick={() => setForm({ ...form, email: 'demo@example.com', password: 'Demo1234!' })}>
-          Fill demo login
-        </button>
+        <p className="muted center">Demo login — Email: demo@example.com, Password: Demo1234!</p>
       )}
       <p className="muted center">
         {isSignup ? <>Have an account? <Link to="/login">Log in</Link></> : <>New here? <Link to="/signup">Sign up</Link></>}
