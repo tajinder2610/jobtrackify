@@ -4,6 +4,7 @@ import { useAuth } from '../AuthContext.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Demo credentials: Email: demo@example.com, Password: Demo1234!
 export default function AuthPage({ mode }) {
   const isSignup = mode === 'signup';
   const { login, signup } = useAuth();
@@ -61,9 +62,6 @@ export default function AuthPage({ mode }) {
         {errors.password && <span className="field-error">{errors.password}</span>}
       </label>
       <button className="btn" disabled={loading}>{loading ? 'Please wait…' : isSignup ? 'Sign up' : 'Log in'}</button>
-      {!isSignup && (
-        <p className="muted center">Email: demo@example.com, Password: Demo1234!</p>
-      )}
       <p className="muted center">
         {isSignup ? <>Have an account? <Link to="/login">Log in</Link></> : <>New here? <Link to="/signup">Sign up</Link></>}
       </p>
